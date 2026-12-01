@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TimeSync SaaS — Aplikasi Timesheet Multi-Client</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="stylesheet" href="./src/css/style.css" />
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased">
+  <!-- Top Navbar -->
+  <nav class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="bg-indigo-600 text-white p-2 rounded-lg">
+          <i data-lucide="calendar-check" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <span class="font-bold text-lg text-slate-900 tracking-tight">TimeSync</span>
+          <span class="ml-1.5 text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">SaaS</span>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <div class="flex items-center gap-1 sm:gap-2">
+        <button onclick="switchTab('timesheet')" id="tab-timesheet" class="nav-btn active px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-2 transition">
+          <i data-lucide="clipboard-list" class="w-4 h-4"></i>
+          <span>Isi Timesheet</span>
+        </button>
+        <button onclick="switchTab('builder')" id="tab-builder" class="nav-btn px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-2 transition text-slate-600 hover:bg-slate-100">
+          <i data-lucide="sliders" class="w-4 h-4"></i>
+          <span>Form Builder & Client</span>
+        </button>
+        <button onclick="switchTab('holidays')" id="tab-holidays" class="nav-btn px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-2 transition text-slate-600 hover:bg-slate-100">
+          <i data-lucide="calendar-off" class="w-4 h-4"></i>
+          <span>Hari Libur</span>
+        </button>
+        <button onclick="switchTab('settings')" id="tab-settings" class="nav-btn px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-2 transition text-slate-600 hover:bg-slate-100">
+          <i data-lucide="database" class="w-4 h-4"></i>
+          <span>Koneksi SaaS</span>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <!-- Alert Banner -->
+    <div id="alert-box" class="hidden mb-4 p-4 rounded-xl border text-sm flex items-start gap-3"></div>
+
+    <!-- ==================== TAB 1: TIMESHEET ENTRY & PDF ==================== -->
+    <section id="view-timesheet" class="space-y-6">
+      <!-- Control Header -->
+      <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+        <div class="md:col-span-3">
+          <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Pilih Client / Format</label>
+          <select id="select-client" onchange="onClientChange()" class="w-full rounded-lg border-slate-300 border px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-white"></select>
+        </div>
+        <div class="md:col-span-2">
+          <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Nama Karyawan</label>
+          <input type="text" id="employee-name" value="Andi Pratama" class="w-full rounded-lg border-slate-300 border px-3 py-2 text-sm" />
+        </div>
+        <div class="md:col-span-2">
+          <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Jabatan / Role</label>
+          <input type="text" id="employee-role" value="Fullstack Developer" class="w-full rounded-lg border-slate-300 border px-3 py-2 text-sm" />
+        </div>
+        <div class="md:col-span-2">
+          <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Tanggal Mulai</label>
+          <input type="date" id="period-start" class="w-full rounded-lg border-slate-300 border px-3 py-2 text-sm" />
+        </div>
+        <div class="md:col-span-2">
+          <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Tanggal Akhir</label>
+          <input type="date" id="period-end" class="w-full rounded-lg border-slate-300 border px-3 py-2 text-sm" />
+        </div>
+        <div class="md:col-span-1">
+          <button onclick="generatePeriodRows()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 px-3 rounded-lg text-sm flex items-center justify-center gap-1.5 transition shadow-sm" title="Muat Periode">
+            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+            <span>Muat</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Summary & Actions Bar -->
+      <div class="flex flex-wrap items-center justify-between gap-4 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+        <div class="flex flex-wrap items-center gap-4 text-sm">
+          <div class="flex items-center gap-2">
+            <span class="w-3 h-3 rounded-full bg-emerald-500"></span>
+            <span>Hadir: <strong id="stat-hadir">0</strong> hari</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="w-3 h-3 rounded-full bg-amber-500"></span>
+            <span>Sakit/Cuti: <strong id="stat-leave">0</strong> hari</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="w-3 h-3 rounded-full bg-rose-500"></span>
+            <span>Wajib Diisi (Kosong): <strong id="stat-empty" class="text-rose-600">0</strong> hari</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="w-3 h-3 rounded-full bg-indigo-500"></span>
+            <span>Total Jam: <strong id="stat-hours">0</strong> jam</span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button onclick="autoFillWorkingDays()" class="px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium flex items-center gap-1.5 transition">
+            <i data-lucide="sparkles" class="w-4 h-4 text-indigo-600"></i>
+            <span>Isi Cepat Hari Kerja</span>
+          </button>
+          <button onclick="openSignatureModal()" class="px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium flex items-center gap-1.5 transition">
+            <i data-lucide="pen-tool" class="w-4 h-4 text-indigo-600"></i>
+            <span>Atur TTD (3 Pihak)</span>
+          </button>
+          <button onclick="validateAndGeneratePDF()" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold flex items-center gap-1.5 transition shadow-sm">
+            <i data-lucide="file-down" class="w-4 h-4"></i>
+            <span>Generate PDF</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Dynamic Timesheet Table -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse" id="timesheet-table">
+            <thead>
+              <tr id="timesheet-thead" class="bg-slate-100 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase tracking-wider"></tr>
+            </thead>
+            <tbody id="timesheet-tbody" class="divide-y divide-slate-200 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: FORM BUILDER & CLIENT ==================== -->
+    <section id="view-builder" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Client List & Add Client -->
+        <div class="lg:col-span-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="font-bold text-slate-900">Daftar Client</h2>
+            <button onclick="createNewClient()" class="text-xs bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg font-medium flex items-center gap-1">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> Client Baru
+            </button>
+          </div>
+          <div id="client-list-container" class="space-y-2"></div>
+        </div>
+
+        <!-- Form Schema Editor -->
+        <div class="lg:col-span-8 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-6">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+            <div>
+              <h2 class="font-bold text-lg text-slate-900">Konfigurasi Format Form Client</h2>
+              <p class="text-xs text-slate-500">Owner bebas menentukan kolom apa saja yang wajib muncul untuk client ini.</p>
+            </div>
+            <button onclick="saveClientSchema()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-1.5">
+              <i data-lucide="save" class="w-4 h-4"></i> Simpan Konfigurasi
+            </button>
+          </div>
+
+          <!-- Client Metadata & Signers -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Client / Perusahaan</label>
+              <input type="text" id="cfg-client-name" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Perusahaan Vendor (Kop PDF)</label>
+              <input type="text" id="cfg-org-name" value="PT Kiranexa Tech Solusindo" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Label & Nama User 1 (Approver 1)</label>
+              <div class="flex gap-2">
+                <input type="text" id="cfg-s1-label" placeholder="Jabatan (mis: PM Client)" class="w-1/2 rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                <input type="text" id="cfg-s1-name" placeholder="Nama User 1" class="w-1/2 rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Label & Nama User 2 (Approver 2)</label>
+              <div class="flex gap-2">
+                <input type="text" id="cfg-s2-label" placeholder="Jabatan (mis: VP / HR)" class="w-1/2 rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                <input type="text" id="cfg-s2-name" placeholder="Nama User 2" class="w-1/2 rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Active Fields List -->
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold text-slate-800">Struktur Kolom Form Timesheet</h3>
+            </div>
+            <div id="schema-fields-list" class="space-y-2"></div>
+          </div>
+
+          <!-- Add Custom Field Box -->
+          <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+            <h4 class="text-xs font-bold uppercase text-slate-600">Tambah Kolom Kustom Baru</h4>
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+              <div class="sm:col-span-4">
+                <input type="text" id="new-field-label" placeholder="Nama Kolom (mis: No. Tiket Jira)" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white" />
+              </div>
+              <div class="sm:col-span-3">
+                <select id="new-field-type" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">
+                  <option value="text">Teks Singkat</option>
+                  <option value="textarea">Deskripsi Panjang</option>
+                  <option value="number">Angka / Durasi</option>
+                  <option value="time">Jam (HH:MM)</option>
+                  <option value="select">Pilihan Dropdown</option>
+                </select>
+              </div>
+              <div class="sm:col-span-3">
+                <input type="text" id="new-field-options" placeholder="Opsi dropdown (pisah koma)" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white" />
+              </div>
+              <div class="sm:col-span-2">
+                <button onclick="addCustomField()" class="w-full bg-slate-800 hover:bg-slate-900 text-white py-2 px-3 rounded-lg text-sm font-medium">
+                  + Tambah
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: HARI LIBUR NASIONAL ==================== -->
+    <section id="view-holidays" class="hidden space-y-6">
+      <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm max-w-3xl">
+        <h2 class="font-bold text-lg text-slate-900 mb-1">Pengaturan Hari Libur & Tanggal Merah</h2>
+        <p class="text-xs text-slate-500 mb-4">Sabtu & Minggu otomatis ditandai libur. Tambahkan hari besar nasional atau cuti bersama di bawah ini.</p>
+
+        <div class="flex flex-wrap gap-3 mb-6">
+          <input type="date" id="holiday-date" class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+          <input type="text" id="holiday-desc" placeholder="Keterangan Hari Besar (mis: Hari Raya Natal)" class="flex-1 min-w-[200px] rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+          <button onclick="addHoliday()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium">
+            + Tambah Libur
+          </button>
+        </div>
+
+        <div class="divide-y divide-slate-200 border border-slate-200 rounded-xl overflow-hidden" id="holiday-list"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: KONEKSI SUPABASE SAAS ==================== -->
+    <section id="view-settings" class="hidden space-y-6">
+      <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm max-w-2xl space-y-4">
+        <div class="flex items-center gap-3">
+          <div class="p-2.5 bg-emerald-50 text-emerald-600 rounded-xl border border-emerald-200">
+            <i data-lucide="database" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <h2 class="font-bold text-lg text-slate-900">Integrasi Backend Supabase (Multi-Tenant SaaS)</h2>
+            <p class="text-xs text-slate-500">Secara default berjalan di mode LocalStorage (Offline Ready). Isi URL & Anon Key Supabase untuk sinkronisasi cloud multi-user.</p>
+          </div>
+        </div>
+
+        <div class="space-y-3 pt-2">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Supabase Project URL</label>
+            <input type="text" id="sb-url" placeholder="https://xxxxx.supabase.co" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Supabase Anon Public Key</label>
+            <input type="password" id="sb-key" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..." class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono" />
+          </div>
+          <div class="flex items-center gap-3 pt-2">
+            <button onclick="saveSupabaseConfig()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-medium">
+              Simpan & Hubungkan Supabase
+            </button>
+            <button onclick="syncToSupabase()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2 rounded-lg text-sm font-medium">
+              Sync Data Sekarang
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== MODAL TANDA TANGAN (3 PIHAK) ==================== -->
+  <div id="sig-modal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-4xl w-full p-6 shadow-xl space-y-5 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b pb-3">
+        <div>
+          <h3 class="font-bold text-lg text-slate-900">Panel Tanda Tangan Digital (PDF Footer)</h3>
+          <p class="text-xs text-slate-500">Goreskan tanda tangan pada canvas di bawah atau biarkan kosong untuk tanda tangan basah setelah dicetak.</p>
+        </div>
+        <button onclick="closeSignatureModal()" class="text-slate-400 hover:text-slate-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <!-- Signer Karyawan -->
+        <div class="border rounded-xl p-3 bg-slate-50 space-y-2">
+          <div class="flex justify-between items-center">
+            <span class="text-xs font-bold text-slate-700">1. Signer Karyawan</span>
+            <button onclick="clearPad('emp')" class="text-xs text-rose-600 hover:underline">Hapus</button>
+          </div>
+          <canvas id="pad-emp" width="250" height="120" class="bg-white border border-slate-300 rounded-lg w-full cursor-crosshair touch-none"></canvas>
+          <p id="lbl-sig-emp" class="text-xs text-center font-medium text-slate-600">Karyawan</p>
+        </div>
+
+        <!-- Signer User 1 -->
+        <div class="border rounded-xl p-3 bg-slate-50 space-y-2">
+          <div class="flex justify-between items-center">
+            <span class="text-xs font-bold text-slate-700">2. TTD User 1</span>
+            <button onclick="clearPad('u1')" class="text-xs text-rose-600 hover:underline">Hapus</button>
+          </div>
+          <canvas id="pad-u1" width="250" height="120" class="bg-white border border-slate-300 rounded-lg w-full cursor-crosshair touch-none"></canvas>
+          <p id="lbl-sig-u1" class="text-xs text-center font-medium text-slate-600">User 1</p>
+        </div>
+
+        <!-- Signer User 2 -->
+        <div class="border rounded-xl p-3 bg-slate-50 space-y-2">
+          <div class="flex justify-between items-center">
+            <span class="text-xs font-bold text-slate-700">3. TTD User 2</span>
+            <button onclick="clearPad('u2')" class="text-xs text-rose-600 hover:underline">Hapus</button>
+          </div>
+          <canvas id="pad-u2" width="250" height="120" class="bg-white border border-slate-300 rounded-lg w-full cursor-crosshair touch-none"></canvas>
+          <p id="lbl-sig-u2" class="text-xs text-center font-medium text-slate-600">User 2</p>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2 border-t">
+        <button onclick="closeSignatureModal()" class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium">Simpan Tanda Tangan</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./src/js/app.js"></script>
+</body>
+</html>
