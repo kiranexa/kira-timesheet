@@ -1,0 +1,15 @@
+.nav-btn.active {
+  background-color: #eef2ff;
+  color: #4338ca;
+}
+tr.row-weekend {
+  background-color: #f8fafc;
+  color: #64748b;
+}
+tr.row-holiday {
+  background-color: #fff1f2;
+  color: #be123c;
+}
+tr.row-missing {
+  background-color: #fffbeb;
+}
